@@ -1,8 +1,13 @@
 # cvd-hygiene-lint
 
+[![CI](https://github.com/walterwagner/cvd-hygiene-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/walterwagner/cvd-hygiene-lint/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/walterwagner/cvd-hygiene-lint)](https://github.com/walterwagner/cvd-hygiene-lint/releases)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/walterwagner/cvd-hygiene-lint)](go.mod)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Pre-submission hygiene linter for Coordinated Vulnerability Disclosure (CVD) reports, unified `.patch` diffs, and submission `.zip` bundles.
 
-Zero external dependencies (Go standard library only).
+Zero external dependencies (Go standard library only), with **text**, **JSON**, and **SARIF v2.1.0** outputs plus a reusable GitHub Action.
 
 ## What It Checks
 
@@ -18,12 +23,13 @@ Zero external dependencies (Go standard library only).
 go install github.com/walterwagner/cvd-hygiene-lint/cmd/cvd-hygiene-lint@latest
 ```
 
-Or build from source:
+Pre-built binaries with SHA-256 checksums are published on the [Releases](https://github.com/walterwagner/cvd-hygiene-lint/releases) page, or build from source:
 
 ```bash
 git clone https://github.com/walterwagner/cvd-hygiene-lint.git
 cd cvd-hygiene-lint
 go build -o cvd-hygiene-lint ./cmd/cvd-hygiene-lint
+./cvd-hygiene-lint testdata/clean-report.md
 ```
 
 ## Usage
@@ -35,14 +41,25 @@ cvd-hygiene-lint ./submission-bundle/
 # Verify .patch files against a clean repository checkout
 cvd-hygiene-lint -repo ./upstream-checkout ./submission-bundle/
 
-# Emit JSON for CI integration and fail on warnings as well as errors
-cvd-hygiene-lint -format json -strict ./report.md ./fix.patch ./bundle.zip
+# Emit SARIF v2.1.0 for GitHub Code Scanning and fail on warnings
+cvd-hygiene-lint -format sarif -strict ./report.md ./fix.patch ./bundle.zip > results.sarif
 ```
 
 Exit codes:
 - `0`: clean (no errors; warnings allowed unless `-strict` is set)
 - `1`: hygiene findings detected
 - `2`: usage or I/O error
+
+## GitHub Actions
+
+```yaml
+- uses: walterwagner/cvd-hygiene-lint@v0.1.0
+  with:
+    path: ./advisories
+    format: sarif
+    strict: "true"
+    sarif-file: cvd-hygiene.sarif
+```
 
 ## Development
 

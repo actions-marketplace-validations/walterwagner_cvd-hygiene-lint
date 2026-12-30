@@ -1,0 +1,64 @@
+name: "CVD Hygiene Lint"
+description: "Lint CVD reports, unified patches, CVSS v3.1 vectors, and submission ZIP bundles before disclosure"
+author: "Walter Wagner"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  path:
+    description: "File or directory to inspect"
+    required: true
+  format:
+    description: "Output format: text, json, or sarif"
+    required: false
+    default: "text"
+  strict:
+    description: "Fail on warnings as well as errors (true/false)"
+    required: false
+    default: "false"
+  repo:
+    description: "Optional git repository path for `git apply --check --whitespace=error`"
+    required: false
+    default: ""
+  sarif-file:
+    description: "Optional file path to write output (useful when format is sarif)"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: "1.24"
+    - name: Run cvd-hygiene-lint
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        args=("-format" "$INPUT_FORMAT")
+        if [ "$INPUT_STRICT" = "true" ]; then
+          args+=("-strict")
+        fi
+        if [ -n "$INPUT_REPO" ]; then
+          args+=("-repo" "$INPUT_REPO")
+        fi
+        args+=("$INPUT_PATH")
+
+        bin="$(mktemp -d)/cvd-hygiene-lint"
+        if [ "${RUNNER_OS:-}" = "Windows" ]; then
+          bin="${bin}.exe"
+        fi
+        (cd "${{ github.action_path }}" && go build -o "$bin" ./cmd/cvd-hygiene-lint)
+
+        if [ -n "$INPUT_SARIF_FILE" ]; then
+          "$bin" "${args[@]}" > "$INPUT_SARIF_FILE"
+        else
+          "$bin" "${args[@]}"
+        fi

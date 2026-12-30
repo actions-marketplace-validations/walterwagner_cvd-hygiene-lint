@@ -4,29 +4,41 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/walterwagner/cvd-hygiene-lint/internal/lint"
+	"github.com/walterwagner/cvd-hygiene-lint/internal/sarif"
 )
 
-const version = "0.1.0"
+var version = "0.1.0"
 
 func main() {
-	format := flag.String("format", "text", "output format: text or json")
-	repoDir := flag.String("repo", "", "optional git repository path to verify .patch/.diff files with `git apply --check --whitespace=error`")
-	maxZipMB := flag.Int64("max-zip-mb", 50, "maximum uncompressed MB of text inspected per ZIP archive")
-	strict := flag.Bool("strict", false, "treat warnings as errors (non-zero exit code)")
-	showVersion := flag.Bool("version", false, "print version and exit")
-	flag.Parse()
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("cvd-hygiene-lint", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	format := fs.String("format", "text", "output format: text, json, or sarif")
+	repoDir := fs.String("repo", "", "optional git repository path to verify .patch/.diff files with `git apply --check --whitespace=error`")
+	maxZipMB := fs.Int64("max-zip-mb", 50, "maximum uncompressed MB of text inspected per ZIP archive")
+	strict := fs.Bool("strict", false, "treat warnings as errors (non-zero exit code)")
+	showVersion := fs.Bool("version", false, "print version and exit")
+
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
 
 	if *showVersion {
-		fmt.Printf("cvd-hygiene-lint %s\n", version)
-		return
+		fmt.Fprintf(stdout, "cvd-hygiene-lint %s\n", version)
+		return 0
 	}
-	if flag.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "usage: cvd-hygiene-lint [flags] <file-or-dir> [...]")
-		flag.PrintDefaults()
-		os.Exit(2)
+	if fs.NArg() == 0 {
+		fmt.Fprintln(stderr, "usage: cvd-hygiene-lint [flags] <file-or-dir> [...]")
+		fs.PrintDefaults()
+		return 2
 	}
 
 	opts := lint.Options{
@@ -35,11 +47,11 @@ func main() {
 	}
 
 	var all []lint.Finding
-	for _, target := range flag.Args() {
+	for _, target := range fs.Args() {
 		findings, err := lint.LintPath(target, opts)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error inspecting %s: %v\n", target, err)
-			os.Exit(2)
+			fmt.Fprintf(stderr, "error inspecting %s: %v\n", target, err)
+			return 2
 		}
 		all = append(all, findings...)
 	}
@@ -49,29 +61,38 @@ func main() {
 		if all == nil {
 			all = []lint.Finding{}
 		}
-		enc := json.NewEncoder(os.Stdout)
+		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(all)
+		if err := enc.Encode(all); err != nil {
+			fmt.Fprintf(stderr, "error encoding json: %v\n", err)
+			return 2
+		}
+	case "sarif":
+		if err := sarif.Write(stdout, version, all); err != nil {
+			fmt.Fprintf(stderr, "error encoding sarif: %v\n", err)
+			return 2
+		}
 	case "text":
 		if len(all) == 0 {
-			fmt.Println("OK: 0 hygiene issues found.")
+			fmt.Fprintln(stdout, "OK: 0 hygiene issues found.")
 		} else {
 			for _, f := range all {
 				if f.Line > 0 {
-					fmt.Printf("[%s] %s:%d (%s): %s\n", f.Severity, f.File, f.Line, f.Rule, f.Message)
+					fmt.Fprintf(stdout, "[%s] %s:%d (%s): %s\n", f.Severity, f.File, f.Line, f.Rule, f.Message)
 				} else {
-					fmt.Printf("[%s] %s (%s): %s\n", f.Severity, f.File, f.Rule, f.Message)
+					fmt.Fprintf(stdout, "[%s] %s (%s): %s\n", f.Severity, f.File, f.Rule, f.Message)
 				}
 			}
 		}
 	default:
-		fmt.Fprintf(os.Stderr, "unsupported -format %q (use text or json)\n", *format)
-		os.Exit(2)
+		fmt.Fprintf(stderr, "unsupported -format %q (use text, json, or sarif)\n", *format)
+		return 2
 	}
 
 	for _, f := range all {
 		if f.Severity == lint.SeverityError || *strict {
-			os.Exit(1)
+			return 1
 		}
 	}
+	return 0
 }
