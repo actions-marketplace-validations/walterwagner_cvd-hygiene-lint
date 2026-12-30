@@ -1,13 +1,14 @@
 # cvd-hygiene-lint
 
 [![CI](https://github.com/walterwagner/cvd-hygiene-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/walterwagner/cvd-hygiene-lint/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/walterwagner/cvd-hygiene-lint/actions/workflows/codeql.yml/badge.svg)](https://github.com/walterwagner/cvd-hygiene-lint/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/walterwagner/cvd-hygiene-lint)](https://github.com/walterwagner/cvd-hygiene-lint/releases)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/walterwagner/cvd-hygiene-lint)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Pre-submission hygiene linter for Coordinated Vulnerability Disclosure (CVD) reports, unified `.patch` diffs, and submission `.zip` bundles.
 
-Zero external dependencies (Go standard library only), with **text**, **JSON**, and **SARIF v2.1.0** outputs plus a reusable GitHub Action.
+Zero external dependencies (Go standard library only), with **text**, **JSON**, **Markdown**, and **SARIF v2.1.0** outputs plus a reusable GitHub Action.
 
 ## What It Checks
 
@@ -41,6 +42,9 @@ cvd-hygiene-lint ./submission-bundle/
 # Verify .patch files against a clean repository checkout
 cvd-hygiene-lint -repo ./upstream-checkout ./submission-bundle/
 
+# Emit Markdown summary table for GitHub Step Summary or PR comments
+cvd-hygiene-lint -format markdown ./submission-bundle/ >> "$GITHUB_STEP_SUMMARY"
+
 # Emit SARIF v2.1.0 for GitHub Code Scanning and fail on warnings
 cvd-hygiene-lint -format sarif -strict ./report.md ./fix.patch ./bundle.zip > results.sarif
 ```
@@ -53,7 +57,7 @@ Exit codes:
 ## GitHub Actions
 
 ```yaml
-- uses: walterwagner/cvd-hygiene-lint@v0.1.0
+- uses: walterwagner/cvd-hygiene-lint@v0.2.0
   with:
     path: ./advisories
     format: sarif
