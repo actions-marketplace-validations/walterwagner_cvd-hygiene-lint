@@ -67,4 +67,22 @@ func TestRunFormatsAndStrictMode(t *testing.T) {
 	if sarifDoc["version"] != "2.1.0" {
 		t.Fatalf("expected SARIF 2.1.0, got %v", sarifDoc["version"])
 	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"-format", "markdown", cleanPath}, &out, &errBuf); code != 0 {
+		t.Fatalf("expected exit 0 for clean markdown report, got %d", code)
+	}
+	if !strings.Contains(out.String(), "No hygiene issues found") {
+		t.Fatalf("unexpected clean markdown output: %q", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"-format", "markdown", "-strict", warnPatch}, &out, &errBuf); code != 1 {
+		t.Fatalf("expected exit 1 for markdown warning with -strict, got %d", code)
+	}
+	if !strings.Contains(out.String(), "| `warning` |") || !strings.Contains(out.String(), "patch-trailing-whitespace") {
+		t.Fatalf("unexpected markdown table output: %q", out.String())
+	}
 }
