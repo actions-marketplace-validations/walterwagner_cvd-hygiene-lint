@@ -1,0 +1,4 @@
+/cvd-hygiene-lint
+/cvd-hygiene-lint.exe
+*.out
+coverage.txt
